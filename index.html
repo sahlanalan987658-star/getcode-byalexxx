@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>✨ 3D Galaxy Code Generator ✨</title>
+    <!-- Three.js CDN -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --glass-bg: rgba(10, 10, 25, 0.65);
+            --glass-border: rgba(255, 255, 255, 0.15);
+            --accent: #b44dff;
+            --accent2: #00e5ff;
+            --text: #e8e8f0;
+            --text-secondary: #a0a0c0;
+            --radius: 24px;
+            --blur: 18px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Inter', system-ui, sans-serif;
+            background: #000010;
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Canvas 3D fullscreen */
+        #three-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Overlay UI */
+        .ui-layer {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 860px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+            pointer-events: auto;
+        }
+
+        .header {
+            text-align: center;
+        }
+        .header h1 {
+            font-size: 2.4rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #ffccff, #aaccff, #ff99cc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 20px rgba(180, 100, 255, 0.6));
+            margin-bottom: 6px;
+        }
+        .subtitle {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            letter-spacing: 0.05em;
+        }
+
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--blur));
+            -webkit-backdrop-filter: blur(var(--blur));
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            padding: 28px 24px;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08);
+            transition: all 0.3s ease;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+        .input-group {
+            flex: 2;
+            min-width: 240px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .input-group label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-secondary);
+        }
+        .input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .input-wrap input {
+            width: 100%;
+            padding: 14px 16px 14px 42px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 14px;
+            color: #fff;
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 0.9rem;
+            outline: none;
+            transition: 0.2s;
+        }
+        .input-wrap input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 20px rgba(180,80,255,0.3);
+        }
+        .input-icon {
+            position: absolute;
+            left: 14px;
+            font-size: 1rem;
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 14px 28px;
+            border: none;
+            border-radius: 14px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            letter-spacing: 0.02em;
+            cursor: pointer;
+            transition: 0.25s;
+            white-space: nowrap;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-generate {
+            background: linear-gradient(135deg, #6c3ce0, #b44dff);
+            color: #fff;
+            box-shadow: 0 6px 22px rgba(160,60,240,0.4);
+            align-self: flex-end;
+        }
+        .btn-generate:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(180,60,250,0.6);
+            background: linear-gradient(135deg, #7e4de8, #c05aff);
+        }
+        .btn-generate:active {
+            transform: scale(0.97);
+        }
+
+        .api-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+        .toggle-switch {
+            width: 38px;
+            height: 22px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 22px;
+            position: relative;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.3s;
+        }
+        .toggle-switch.active {
+            background: var(--accent);
+            box-shadow: 0 0 15px var(--accent);
+        }
+        .toggle-switch::after {
+            content: '';
+            width: 18px;
+            height: 18px;
+            background: #fff;
+            border-radius: 50%;
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            transition: 0.3s;
+        }
+        .toggle-switch.active::after {
+            left: 18px;
+        }
+        .api-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+
+        #apiKeyRow {
+            margin-top: 10px;
+            display: none;
+        }
+
+        .loading-overlay {
+            display: none;
+            justify-content: center;
+            align-items: center;
+            gap: 16px;
+            padding: 30px;
+        }
+        .loading-overlay.active {
+            display: flex;
+        }
+        .spinner {
+            width: 44px;
+            height: 44px;
+            border: 3px solid rgba(255,255,255,0.15);
+            border-top-color: var(--accent2);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .result-section {
+            display: none;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .result-section.active {
+            display: flex;
+            animation: fadeUp 0.5s ease;
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .meta-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 16px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 30px;
+            font-size: 0.8rem;
+            letter-spacing: 0.02em;
+        }
+        .meta-badge.success {
+            border-color: #00e896;
+            color: #00e896;
+        }
+        .code-box {
+            position: relative;
+            background: rgba(0,0,0,0.55);
+            border-radius: 18px;
+            border: 1px solid rgba(255,255,255,0.12);
+            max-height: 460px;
+            overflow: hidden;
+        }
+        .code-box pre {
+            padding: 20px;
+            margin: 0;
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 0.8rem;
+            line-height: 1.7;
+            white-space: pre-wrap;
+            word-break: break-all;
+            overflow-y: auto;
+            max-height: 450px;
+            color: #c8d6e5;
+        }
+        .btn-copy {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.25);
+            border-radius: 30px;
+            color: #ccc;
+            padding: 8px 16px;
+            font-size: 0.78rem;
+            cursor: pointer;
+            transition: 0.25s;
+            backdrop-filter: blur(8px);
+        }
+        .btn-copy:hover {
+            background: rgba(255,255,255,0.15);
+            border-color: #fff;
+            color: #fff;
+        }
+        .btn-copy.copied {
+            background: rgba(0,230,150,0.2);
+            border-color: #00e896;
+            color: #00e896;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(20,20,40,0.85);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 30px;
+            padding: 12px 24px;
+            z-index: 999;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            font-size: 0.85rem;
+            pointer-events: none;
+        }
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+        .toast.error {
+            border-color: #ff4d6a;
+            color: #ff6b7a;
+        }
+
+        /* FUN MENU */
+        .fun-menu-btn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 10;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ff0080, #ff8c00);
+            border: none;
+            color: #fff;
+            font-size: 1.8rem;
+            cursor: pointer;
+            box-shadow: 0 0 25px rgba(255,100,0,0.6);
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .fun-menu-btn:hover {
+            transform: scale(1.08);
+            box-shadow: 0 0 40px rgba(255,140,0,0.8);
+        }
+        .fun-panel {
+            position: fixed;
+            bottom: 90px;
+            right: 20px;
+            z-index: 9;
+            background: rgba(15,15,30,0.8);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 24px;
+            padding: 20px;
+            width: 220px;
+            display: none;
+            flex-direction: column;
+            gap: 14px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.7);
+        }
+        .fun-panel.open {
+            display: flex;
+            animation: fadeUp 0.3s ease;
+        }
+        .fun-btn {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 14px;
+            color: #fff;
+            padding: 10px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .fun-btn:hover {
+            background: rgba(255,255,255,0.15);
+            border-color: #fff;
+        }
+
+        @media (max-width: 640px) {
+            .ui-layer {
+                padding: 12px;
+            }
+            .header h1 {
+                font-size: 1.8rem;
+            }
+            .btn-generate {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="three-canvas"></canvas>
+
+    <div class="ui-layer">
+        <div class="header">
+            <h1>🌌 GET Code Generator</h1>
+            <div class="subtitle">dari dimensi antariksa ✦</div>
+        </div>
+
+        <div class="glass-card" id="inputCard">
+            <div class="form-row">
+                <div class="input-group">
+                    <label>🌐 URL Target</label>
+                    <div class="input-wrap">
+                        <span class="input-icon">🔗</span>
+                        <input type="url" id="urlInput" placeholder="https://example.com/page" autocomplete="off">
+                    </div>
+                </div>
+                <button class="btn btn-generate" onclick="generateCode()" id="btnGenerate">
+                    <span>🚀</span> Generate
+                </button>
+            </div>
+            <div class="api-row">
+                <div class="toggle-switch" id="toggleApiKey" onclick="toggleApiKey()"></div>
+                <span class="api-label" onclick="toggleApiKey()">🔑 Gunakan API Key</span>
+            </div>
+            <div class="form-row" id="apiKeyRow">
+                <div class="input-group" style="flex:1;">
+                    <label>🔐 API Key</label>
+                    <div class="input-wrap">
+                        <span class="input-icon">🛡️</span>
+                        <input type="password" id="apiKeyInput" placeholder="Masukkan API key" autocomplete="off">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="loading-overlay" id="loadingOverlay">
+            <div class="spinner"></div>
+            <span>Menjelajah galaksi kode...</span>
+        </div>
+
+        <div class="glass-card result-section" id="resultSection">
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <span class="meta-badge" id="badgeCreator">👤 Creator: -</span>
+                <span class="meta-badge success" id="badgeStatus">● Status: -</span>
+            </div>
+            <div class="code-box">
+                <button class="btn-copy" onclick="copyCode()" id="btnCopy">📋 Salin</button>
+                <pre id="codeOutput"></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fun Menu Button & Panel -->
+    <button class="fun-menu-btn" id="funMenuBtn" onclick="toggleFunMenu()">🎮</button>
+    <div class="fun-panel" id="funPanel">
+        <button class="fun-btn" onclick="triggerSparkles()">✨ Ledakan Kilau</button>
+        <button class="fun-btn" onclick="toggleRotation()">⏯️ Putar Galaksi</button>
+        <button class="fun-btn" onclick="changeColorTheme()">🎨 Ganti Warna</button>
+        <button class="fun-btn" onclick="secretMode()">🕶️ Mode Rahasia</button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ========== 3D SCENE ==========
+        const canvas = document.getElementById('three-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 100);
+        camera.position.set(0, 2.5, 12);
+        camera.lookAt(0, 0, 0);
+
+        // Lighting
+        const ambient = new THREE.AmbientLight(0x332244);
+        scene.add(ambient);
+        const pointLight = new THREE.PointLight(0xaa88ff, 0.8, 20);
+        pointLight.position.set(2, 4, 5);
+        scene.add(pointLight);
+
+        // Central glowing core
+        const coreGeo = new THREE.SphereGeometry(1.2, 64, 64);
+        const coreMat = new THREE.MeshStandardMaterial({
+            color: 0xff44aa,
+            emissive: new THREE.Color(0x330022),
+            roughness: 0.3,
+            metalness: 0.1
+        });
+        const core = new THREE.Mesh(coreGeo, coreMat);
+        scene.add(core);
+
+        // Glow aura (transparent sphere)
+        const glowGeo = new THREE.SphereGeometry(1.5, 32, 32);
+        const glowMat = new THREE.MeshBasicMaterial({
+            color: 0xff66cc,
+            transparent: true,
+            opacity: 0.15,
+            blending: THREE.AdditiveBlending
+        });
+        const glow = new THREE.Mesh(glowGeo, glowMat);
+        scene.add(glow);
+
+        // Orbiting planets
+        const planets = [];
+        const planetColors = [0xff5555, 0x55ff55, 0x5555ff, 0xffaa00, 0xaa55ff];
+        for (let i = 0; i < 5; i++) {
+            const size = 0.2 + Math.random() * 0.4;
+            const geo = new THREE.SphereGeometry(size, 16, 16);
+            const mat = new THREE.MeshStandardMaterial({
+                color: planetColors[i],
+                roughness: 0.5,
+                metalness: 0.3,
+                emissive: new THREE.Color(0x111122)
+            });
+            const planet = new THREE.Mesh(geo, mat);
+            planet.userData = {
+                angle: Math.random() * Math.PI * 2,
+                speed: 0.2 + Math.random() * 0.5,
+                radius: 2.5 + i * 0.9,
+                yOffset: (Math.random() - 0.5) * 2.0
+            };
+            scene.add(planet);
+            planets.push(planet);
+        }
+
+        // Starfield particles (galaxy)
+        const starsGeo = new THREE.BufferGeometry();
+        const starsCount = 1800;
+        const starsPositions = new Float32Array(starsCount * 3);
+        const starsColors = new Float32Array(starsCount * 3);
+        for (let i = 0; i < starsCount * 3; i += 3) {
+            const radius = 5 + Math.random() * 12;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.asin((Math.random() * 2) - 1);
+            starsPositions[i] = Math.cos(theta) * Math.cos(phi) * radius;
+            starsPositions[i + 1] = Math.sin(phi) * radius * 0.6;
+            starsPositions[i + 2] = Math.sin(theta) * Math.cos(phi) * radius;
+            
+            const colorChoice = Math.random();
+            if (colorChoice < 0.5) {
+                starsColors[i] = 0.8 + Math.random() * 0.2;
+                starsColors[i + 1] = 0.7 + Math.random() * 0.3;
+                starsColors[i + 2] = 1.0;
+            } else {
+                starsColors[i] = 1.0;
+                starsColors[i + 1] = 0.6 + Math.random() * 0.4;
+                starsColors[i + 2] = 0.8 + Math.random() * 0.2;
+            }
+        }
+        starsGeo.setAttribute('position', new THREE.BufferAttribute(starsPositions, 3));
+        starsGeo.setAttribute('color', new THREE.BufferAttribute(starsColors, 3));
+        const starsMat = new THREE.PointsMaterial({
+            size: 0.08,
+            vertexColors: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const stars = new THREE.Points(starsGeo, starsMat);
+        scene.add(stars);
+
+        // Sparkle particles (glitter)
+        const sparkleGeo = new THREE.BufferGeometry();
+        const sparkleCount = 400;
+        const sparklePositions = new Float32Array(sparkleCount * 3);
+        const sparkleSizes = new Float32Array(sparkleCount);
+        for (let i = 0; i < sparkleCount; i++) {
+            sparklePositions[i * 3] = (Math.random() - 0.5) * 18;
+            sparklePositions[i * 3 + 1] = (Math.random() - 0.5) * 10;
+            sparklePositions[i * 3 + 2] = (Math.random() - 0.5) * 15;
+            sparkleSizes[i] = Math.random() * 0.15;
+        }
+        sparkleGeo.setAttribute('position', new THREE.BufferAttribute(sparklePositions, 3));
+        sparkleGeo.setAttribute('size', new THREE.BufferAttribute(sparkleSizes, 1));
+        const sparkleMat = new THREE.PointsMaterial({
+            color: 0xffaaff,
+            size: 0.12,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true,
+            opacity: 0.7
+        });
+        const sparkles = new THREE.Points(sparkleGeo, sparkleMat);
+        scene.add(sparkles);
+
+        // Rotation control
+        let rotateEnabled = true;
+
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (rotateEnabled) {
+                core.rotation.y += 0.002;
+                core.rotation.x = Math.sin(Date.now() * 0.001) * 0.05;
+                glow.rotation.y += 0.001;
+                stars.rotation.y += 0.0004;
+                sparkles.rotation.y += 0.0008;
+                sparkles.rotation.x = Math.sin(Date.now() * 0.0005) * 0.1;
+
+                planets.forEach((p) => {
+                    p.userData.angle += p.userData.speed * 0.01;
+                    const r = p.userData.radius;
+                    const a = p.userData.angle;
+                    p.position.x = Math.cos(a) * r;
+                    p.position.z = Math.sin(a) * r;
+                    p.position.y = Math.sin(a * 2) * p.userData.yOffset * 0.5;
+                    p.rotation.y += 0.02;
+                });
+            }
+
+            // Sparkle flicker
+            sparkleMat.opacity = 0.5 + Math.sin(Date.now() * 0.01) * 0.2;
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // Resize handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Export functions to global
+        window.triggerSparkles = () => {
+            const burstCount = 150;
+            const tempGeo = new THREE.BufferGeometry();
+            const pos = new Float32Array(burstCount * 3);
+            for (let i = 0; i < burstCount * 3; i += 3) {
+                pos[i] = (Math.random() - 0.5) * 6;
+                pos[i+1] = (Math.random() - 0.5) * 4;
+                pos[i+2] = (Math.random() - 0.5) * 5;
+            }
+            tempGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const burstMat = new THREE.PointsMaterial({
+                color: 0xffaa00,
+                size: 0.25,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true
+            });
+            const burst = new THREE.Points(tempGeo, burstMat);
+            scene.add(burst);
+            setTimeout(() => scene.remove(burst), 800);
+            showToast('💥 Kilauan menyala!', '');
+        };
+
+        window.toggleRotation = () => {
+            rotateEnabled = !rotateEnabled;
+            showToast(rotateEnabled ? '▶️ Galaksi berputar' : '⏸️ Galaksi berhenti', '');
+        };
+
+        window.changeColorTheme = () => {
+            const colors = [0xff44aa, 0x44aaff, 0xff8844, 0xaa44ff, 0x44ffaa];
+            const rand = colors[Math.floor(Math.random() * colors.length)];
+            core.material.color.set(rand);
+            core.material.emissive.set(new THREE.Color(rand).multiplyScalar(0.2));
+            glow.material.color.set(rand);
+            sparkleMat.color.set(rand);
+            showToast('🎨 Warna inti berubah!', '');
+        };
+
+        window.secretMode = () => {
+            document.body.style.transition = '0.4s';
+            document.body.style.filter = 'hue-rotate(90deg)';
+            setTimeout(() => {
+                document.body.style.filter = 'hue-rotate(0deg)';
+            }, 1500);
+            showToast('🕶️ Mode rahasia diaktifkan sesaat', '');
+        };
+    </script>
+
+    <script>
+        // ========== UI LOGIC ==========
+        let apiKeyEnabled = false;
+
+        function toggleApiKey() {
+            apiKeyEnabled = !apiKeyEnabled;
+            const toggle = document.getElementById('toggleApiKey');
+            const row = document.getElementById('apiKeyRow');
+            if (apiKeyEnabled) {
+                toggle.classList.add('active');
+                row.style.display = 'flex';
+            } else {
+                toggle.classList.remove('active');
+                row.style.display = 'none';
+                document.getElementById('apiKeyInput').value = '';
+            }
+        }
+
+        function showToast(msg, type = '') {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.className = 'toast ' + type + ' show';
+            clearTimeout(toast._timeout);
+            toast._timeout = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2800);
+        }
+
+        async function generateCode() {
+            const urlInput = document.getElementById('urlInput');
+            const apiKeyInput = document.getElementById('apiKeyInput');
+            const url = urlInput.value.trim();
+            const loading = document.getElementById('loadingOverlay');
+            const resultSec = document.getElementById('resultSection');
+            const btnGen = document.getElementById('btnGenerate');
+
+            if (!url) {
+                showToast('⚠️ URL wajib diisi!', 'error');
+                return;
+            }
+            if (!url.startsWith('https://')) {
+                showToast('🔒 URL harus https://', 'error');
+                return;
+            }
+            if (apiKeyEnabled && !apiKeyInput.value.trim()) {
+                showToast('🔑 API Key belum diisi!', 'error');
+                return;
+            }
+
+            let apiUrl = `https://api.resellergaming.my.id/tools/getcode?url=${encodeURIComponent(url)}`;
+            if (apiKeyEnabled) {
+                apiUrl += `&apikey=${encodeURIComponent(apiKeyInput.value.trim())}`;
+            }
+
+            loading.classList.add('active');
+            resultSec.classList.remove('active');
+            btnGen.disabled = true;
+            btnGen.style.opacity = '0.6';
+
+            try {
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 20000);
+                const res = await fetch(apiUrl, { signal: controller.signal });
+                clearTimeout(timeout);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (data.status && data.result?.html) {
+                    document.getElementById('badgeCreator').textContent = `👤 Creator: ${data.creator || 'Unknown'}`;
+                    document.getElementById('badgeStatus').innerHTML = '● Status: Success';
+                    document.getElementById('codeOutput').textContent = data.result.html;
+                    loading.classList.remove('active');
+                    resultSec.classList.add('active');
+                    showToast('✅ Kode berhasil diambil!', 'success');
+                } else {
+                    throw new Error(data.message || 'Respons tidak valid');
+                }
+            } catch (e) {
+                loading.classList.remove('active');
+                showToast(`❌ Gagal: ${e.message}`, 'error');
+            } finally {
+                btnGen.disabled = false;
+                btnGen.style.opacity = '1';
+            }
+        }
+
+        function copyCode() {
+            const code = document.getElementById('codeOutput').textContent;
+            if (!code.trim()) return showToast('📭 Tidak ada kode!', 'error');
+            navigator.clipboard.writeText(code).then(() => {
+                const btn = document.getElementById('btnCopy');
+                btn.textContent = '✅ Tersalin!';
+                btn.classList.add('copied');
+                showToast('📋 Kode disalin!', 'success');
+                setTimeout(() => {
+                    btn.textContent = '📋 Salin';
+                    btn.classList.remove('copied');
+                }, 2000);
+            }).catch(() => showToast('Gagal menyalin', 'error'));
+        }
+
+        // Fun menu toggle
+        function toggleFunMenu() {
+            document.getElementById('funPanel').classList.toggle('open');
+        }
+
+        // Keyboard shortcut
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') {
+                e.preventDefault();
+                generateCode();
+            }
+        });
+
+        // Expose fun menu toggle
+        window.toggleFunMenu = toggleFunMenu;
+        window.generateCode = generateCode;
+        window.copyCode = copyCode;
+        window.toggleApiKey = toggleApiKey;
+    </script>
+</body>
+</html>
